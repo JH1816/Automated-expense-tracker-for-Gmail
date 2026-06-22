@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Segoe UI', Arial, sans-serif;
+    background: #f8f9fa;
+    padding: 20px;
+    font-size: 14px;
+    color: #333;
+  }
+  h2 {
+    color: #1a1a2e;
+    font-size: 16px;
+    margin-bottom: 18px;
+    padding-bottom: 10px;
+    border-bottom: 2px solid #1a1a2e;
+  }
+  .form-group {
+    margin-bottom: 14px;
+  }
+  label {
+    display: block;
+    font-weight: 600;
+    margin-bottom: 5px;
+    color: #555;
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+  input, select, textarea {
+    width: 100%;
+    padding: 9px 12px;
+    border: 1.5px solid #ddd;
+    border-radius: 6px;
+    font-size: 14px;
+    color: #333;
+    background: #fff;
+    transition: border-color 0.2s;
+  }
+  input:focus, select:focus {
+    outline: none;
+    border-color: #0f3460;
+    box-shadow: 0 0 0 3px rgba(15,52,96,0.1);
+  }
+  .type-toggle {
+    display: flex;
+    gap: 8px;
+  }
+  .type-btn {
+    flex: 1;
+    padding: 10px;
+    border: 2px solid #ddd;
+    border-radius: 6px;
+    background: #fff;
+    cursor: pointer;
+    font-size: 14px;
+    font-weight: 600;
+    transition: all 0.2s;
+    text-align: center;
+  }
+  .type-btn.expense.active {
+    background: #fce4ec;
+    border-color: #c62828;
+    color: #c62828;
+  }
+  .type-btn.income.active {
+    background: #e8f5e9;
+    border-color: #2e7d32;
+    color: #2e7d32;
+  }
+  .type-btn:not(.active) { color: #999; }
+  .btn-row {
+    display: flex;
+    gap: 10px;
+    margin-top: 18px;
+  }
+  .btn {
+    flex: 1;
+    padding: 11px;
+    border: none;
+    border-radius: 6px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: opacity 0.2s;
+  }
+  .btn:hover { opacity: 0.85; }
+  .btn-primary { background: #1a1a2e; color: #fff; }
+  .btn-secondary { background: #e0e0e0; color: #555; }
+  .msg { text-align: center; padding: 8px; border-radius: 6px; margin-top: 10px; display: none; }
+  .msg.success { background: #e8f5e9; color: #2e7d32; display: block; }
+  .msg.error { background: #fce4ec; color: #c62828; display: block; }
+</style>
+</head>
+<body>
+<h2>➕ Add Transaction</h2>
+
+<div class="form-group">
+  <label>Type</label>
+  <div class="type-toggle">
+    <div class="type-btn expense active" onclick="setType('Expense', this)">📤 Expense</div>
+    <div class="type-btn income" onclick="setType('Income', this)">📥 Income</div>
+  </div>
+  <input type="hidden" id="type" value="Expense">
+</div>
+
+<div class="form-group">
+  <label>Date & Time</label>
+  <input type="datetime-local" id="date" required>
+</div>
+
+<div class="form-group">
+  <label>Note / Description</label>
+  <input type="text" id="note" placeholder="e.g. Lunch at hawker, Grab ride..." maxlength="100">
+</div>
+
+<div class="form-group">
+  <label>Amount (SGD)</label>
+  <input type="number" id="amount" placeholder="0.00" min="0.01" step="0.01" required>
+</div>
+
+<div class="form-group">
+  <label>Category</label>
+  <select id="category">
+    <option>Food</option>
+    <option>Transport</option>
+    <option>Utilities</option>
+    <option>Travel</option>
+    <option>Entertainment</option>
+    <option>Family</option>
+    <option>Shopping</option>
+    <option>Groceries</option>
+    <option>Allowance</option>
+    <option>Gifts</option>
+    <option>Healthcare</option>
+    <option>Subscriptions</option>
+    <option>Investments</option>
+    <option>Tuition</option>
+    <option>Paycheck</option>
+    <option>Other</option>
+  </select>
+</div>
+
+<div class="btn-row">
+  <button class="btn btn-secondary" onclick="google.script.host.close()">Cancel</button>
+  <button class="btn btn-primary" onclick="submit()">Save Transaction</button>
+</div>
+<div id="msg" class="msg"></div>
+
+<script>
+  // Set default date to now
+  const now = new Date();
+  const pad = n => String(n).padStart(2,'0');
+  document.getElementById('date').value =
+    now.getFullYear() + '-' + pad(now.getMonth()+1) + '-' + pad(now.getDate()) +
+    'T' + pad(now.getHours()) + ':' + pad(now.getMinutes());
+
+  function setType(type, el) {
+    document.getElementById('type').value = type;
+    document.querySelectorAll('.type-btn').forEach(b => b.classList.remove('active'));
+    el.classList.add('active');
+    // Auto-set category for income
+    if (type === 'Income') {
+      document.getElementById('category').value = 'Paycheck';
+    } else {
+      document.getElementById('category').value = 'Food';
+    }
+  }
+
+  function submit() {
+    const date = document.getElementById('date').value;
+    const note = document.getElementById('note').value || document.getElementById('category').value;
+    const amount = document.getElementById('amount').value;
+    const category = document.getElementById('category').value;
+    const type = document.getElementById('type').value;
+
+    if (!date || !amount || parseFloat(amount) <= 0) {
+      showMsg('Please fill in date and a valid amount.', 'error');
+      return;
+    }
+
+    google.script.run
+      .withSuccessHandler(() => {
+        showMsg('✅ Transaction saved!', 'success');
+        setTimeout(() => google.script.host.close(), 1200);
+      })
+      .withFailureHandler(err => showMsg('❌ Error: ' + err.message, 'error'))
+      .addEntry({ date, note, amount, category, type });
+  }
+
+  function showMsg(text, cls) {
+    const el = document.getElementById('msg');
+    el.textContent = text;
+    el.className = 'msg ' + cls;
+  }
+</script>
+</body>
+</html>
